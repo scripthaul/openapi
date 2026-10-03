@@ -387,7 +387,7 @@
         ],
         "operationId": "getTranscript",
         "summary": "Get one cache-first transcript",
-        "description": "Use exactly one query mode: video_id starts or reads a transcript; request_id polls an earlier 202 response. The two parameters are mutually exclusive.",
+        "description": "Use exactly one query mode: video_id starts or reads a transcript; request_id polls an earlier 202 response. The two parameters are mutually exclusive. A cache hit costs 0 credits and a cold delivery 1. With translate=true, when YouTube declines to translate the captions, the transcript is delivered in the requested language for 300 credits per started 10,000 characters of transcript (at most 1,500), on top of the delivery credit, labelled translation: served; nothing extra is charged when it cannot be delivered.",
         "x-scripthaul-query-modes": {
           "oneOf": [
             {
@@ -465,6 +465,15 @@
             "name": "fresh",
             "in": "query",
             "description": "Refetch the transcript from YouTube and replace the cached copy. A cold delivery: one credit whether or not the captions changed.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "translate",
+            "in": "query",
+            "description": "When YouTube declines to translate the captions, deliver the requested language anyway for 300 credits per started 10,000 characters of transcript (at most 1,500), on top of the delivery credit; nothing extra is charged when it cannot be delivered.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -1417,7 +1426,8 @@
           "429": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "description": "With translate=true, each video whose captions YouTube declines to translate is delivered in the job's language for 300 credits per started 10,000 characters of transcript (at most 1,500), on top of the delivery credit, labelled translation: served; nothing extra is charged when it cannot be delivered. That price is never part of the job's reservation. An Idempotency-Key replay keeps the stored choice."
       }
     },
     "/v1/jobs/{jobId}": {
@@ -1449,7 +1459,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "description": "A monitor-created job includes optional monitor_id identifying its account watch; ordinary API jobs omit it. Monitor-created jobs use account daily caps and remain account-owned after creator-key changes or OAuth disconnection. Ordinary API-key requests retain their per-key limits and may continue when monitor admission reaches its account cap."
+        "description": "A monitor-created job includes optional monitor_id identifying its account watch; ordinary API jobs omit it. Monitor-created jobs use account daily caps and remain account-owned after creator-key changes or OAuth disconnection. Ordinary API-key requests retain their per-key limits and may continue when monitor admission reaches its account cap. A job created with translate=true includes translate: true and translation_credits, the credits charged for its translated videos, beside credits; each of its video rows carries translation_credits. Other jobs omit those additions."
       }
     },
     "/v1/jobs/{jobId}/videos": {
@@ -1506,7 +1516,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Paged video outcomes"
+            "description": "Paged video outcomes; a job created with translate=true adds translation_credits to each row"
           },
           "400": {
             "$ref": "#/components/responses/Error"
@@ -1570,7 +1580,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "description": "For a monitor-created job, the JSON job object and each video record include monitor_id, and the CSV has a monitor_id column. Ordinary API jobs omit those additions. Archive manifests use the same identification."
+        "description": "For a monitor-created job, the JSON job object and each video record include monitor_id, and the CSV has a monitor_id column. For a job created with translate=true, each video record includes translation_credits, and the CSV ends with a translation_credits column. Ordinary API jobs omit those additions. Archive manifests use the same identification."
       }
     },
     "/v1/jobs/{jobId}/archive": {
@@ -5411,6 +5421,11 @@
             "type": "boolean",
             "default": true
           },
+          "translate": {
+            "type": "boolean",
+            "default": false,
+            "description": "When YouTube declines to translate a video's captions, deliver the requested language anyway for 300 credits per started 10,000 characters of transcript (at most 1,500), on top of the delivery credit; nothing extra is charged when it cannot be delivered."
+          },
           "webhook_url": {
             "type": "string",
             "format": "uri",
@@ -5897,6 +5912,10 @@
           "resolve_url": {
             "type": "string",
             "description": "Relative channel resolution endpoint for channel_resolution_required."
+          },
+          "retryAtEpoch": {
+            "type": "integer",
+            "description": "`retryAtEpoch` (Unix seconds, the next midnight Pacific) accompanies `code: youtube_data_quota`"
           }
         },
         "additionalProperties": true,
