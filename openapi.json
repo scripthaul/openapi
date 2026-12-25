@@ -563,7 +563,50 @@
             "$ref": "#/components/responses/Error"
           },
           "502": {
-            "$ref": "#/components/responses/Error"
+            "description": "IpBlocked, RateLimited, UpstreamError, RelayUnavailable, or PoTokenRequired. Costs zero credits. IpBlocked means YouTube refused the video just now: ScriptHaul asks once more by itself 11 to 21 minutes later, so request the same video again at the time given in message or Retry-After. An answer that names no time, as with fresh=true, has no second try planned.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before sending the same request again. 30 with code translation_refused. Sent with IpBlocked when ScriptHaul's own second try was already waiting, at most 1379 (23 minutes); the refusal that starts that wait has no Retry-After, and its message gives the minutes.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "firstRefusal": {
+                    "value": {
+                      "ok": false,
+                      "errorClass": "IpBlocked",
+                      "code": "ip_blocked",
+                      "message": "YouTube refused this video just now. Nothing was charged. ScriptHaul asks again by itself: request the same video again in about 19 minutes.",
+                      "retryable": true,
+                      "docs_url": "https://api.scripthaul.com/docs/errors#ip_blocked",
+                      "request_id": "example-request-id",
+                      "attempts": 3
+                    }
+                  },
+                  "secondTryWaiting": {
+                    "value": {
+                      "ok": false,
+                      "errorClass": "IpBlocked",
+                      "code": "ip_blocked",
+                      "message": "YouTube is still refusing this video. Nothing was charged. ScriptHaul asks again by itself: request the same video again in about 19 minutes.",
+                      "retryable": true,
+                      "docs_url": "https://api.scripthaul.com/docs/errors#ip_blocked",
+                      "request_id": "example-request-id",
+                      "attempts": 3,
+                      "retry_after": 1120
+                    }
+                  }
+                }
+              }
+            }
           },
           "503": {
             "$ref": "#/components/responses/Error"
@@ -3098,7 +3141,7 @@
         ],
         "operationId": "getLibraryCoverage",
         "summary": "Check transcript coverage for a channel or playlist",
-        "description": "Authenticated source-caption coverage for exactly one channel or playlist. Costs 0 credits. Allows 200 requests per free key per UTC day or 2,000 per paid key, including valid warm snapshots. The allowance is checked before upstream work; exhaustion returns 429 QuotaExceeded with Retry-After until 00:00 UTC. The normal key request rate also applies. A cold first enumeration page consumes the separate normal enumeration allowance and Data API capacity; further contiguous warm pages extend the snapshot without additional cold enumeration. Missing IDs and the create_job cold selection are capped at 500. snapshot_complete is false while source enumeration is truncated; next_offset identifies the next enumeration page. Display metadata is refreshed only when the original listing snapshot changes; repeated warm calls do not rewrite unchanged fields or extend their original 30-day freshness deadline. Indexing preserves newer listing metadata. Required counts.uncaptioned counts known non-indexed videos recorded as no_captions or unavailable; they are excluded from missing and cold selections. An existing searchable index takes precedence. complete is true only for a complete source snapshot with nothing indexable missing, and may be true while counts.uncaptioned is positive. This does not promise captions for every known video.",
+        "description": "Authenticated source-caption coverage for exactly one channel or playlist. Costs 0 credits. Allows 200 requests per free key per UTC day or 2,000 per paid key, including valid warm snapshots. The allowance is checked before upstream work; exhaustion returns 429 QuotaExceeded with Retry-After until 00:00 UTC. The normal key request rate also applies. A cold first enumeration page consumes the separate normal enumeration allowance and Data API capacity; further contiguous warm pages extend the snapshot without additional cold enumeration. Missing IDs and the create_job cold selection are capped at 500. snapshot_complete is false while source enumeration is truncated; next_offset identifies the next enumeration page. Display metadata is refreshed only when the original listing snapshot changes; repeated warm calls do not rewrite unchanged fields or extend their original 30-day freshness deadline. Indexing preserves newer listing metadata. Required counts.uncaptioned counts known non-indexed videos recorded as no_captions or unavailable; they are excluded from missing and cold selections. An existing searchable index takes precedence. complete is true only for a complete source snapshot with nothing indexable missing, and may be true while counts.uncaptioned is positive. This does not promise captions for every known video. This call also starts indexing the source's cached videos that are not indexed yet, up to 500 at a time and at most once every five minutes per source, without fetching from YouTube.",
         "parameters": [
           {
             "name": "channel",
@@ -3441,7 +3484,7 @@
         ],
         "operationId": "searchLibrary",
         "summary": "Search indexed transcript passages in exactly one channel or video",
-        "description": "Zero-credit BM25-ranked source-caption passages with timestamp watch URLs. Requires a Bearer API key and exactly one channel or video_id; the scope is applied during the index search. Channel membership requires confirmed public-listing provenance. A URL-only fetched video stays searchable by video_id until a listing confirms its channel; player metadata alone does not establish membership. ID-only membership records prior listing, not current public visibility, and survives the original 30-day expiry of titles and publication dates. No site-wide or cross-channel search. Queries support words, quoted phrases, and prefix terms only, up to 500 characters and 32 terms/phrases. Prefixes require at least three characters in the final word, including quoted phrase prefixes; shorter prefixes return 400 InvalidInput. Free allowance: 500 searches/key/UTC day; paid: 20,000. Repeated valid searches count. The daily allowance is enforced before upstream work; exhaustion returns 429 QuotaExceeded with Retry-After until 00:00 UTC. Normal key RPM also applies. Translation output is not indexed; coverage can lag cache delivery. Channel coverage is read from stored channel totals, without scanning the full video list or processing pending enumeration during search. API listing pages, RSS reads, indexing, coverage refreshes, and bounded background synchronization maintain the counters. Listings captured only through the free site can lag until synchronization.",
+        "description": "Zero-credit BM25-ranked source-caption passages with timestamp watch URLs. Requires a Bearer API key and exactly one channel or video_id; the scope is applied during the index search. Channel membership requires confirmed public-listing provenance. A URL-only fetched video stays searchable by video_id until a listing confirms its channel; player metadata alone does not establish membership. ID-only membership records prior listing, not current public visibility, and survives the original 30-day expiry of titles and publication dates. No site-wide or cross-channel search. Queries support words, quoted phrases, and prefix terms only, up to 500 characters and 32 terms/phrases. Prefixes require at least three characters in the final word, including quoted phrase prefixes; shorter prefixes return 400 InvalidInput. Free allowance: 500 searches/key/UTC day; paid: 20,000. Repeated valid searches count. The daily allowance is enforced before upstream work; exhaustion returns 429 QuotaExceeded with Retry-After until 00:00 UTC. Normal key RPM also applies. Translation output is not indexed; coverage can lag cache delivery. A video_id search first indexes that video when its source captions are cached. A channel search also starts indexing the channel's cached videos, as a coverage check does. Channel coverage is read from stored channel totals, without scanning the full video list or processing pending enumeration during search. API listing pages, RSS reads, indexing and coverage refreshes maintain the counters. Listings captured only through the free site are taken in by a coverage check or after a channel search.",
         "parameters": [
           {
             "name": "q",
@@ -3552,7 +3595,7 @@
                 }
               },
               "X-Library-Coverage": {
-                "description": "Indexed source-language videos / known videos in the requested scope. For channel scope, one stored counter row supplies the totals without a full-channel sweep during search. Free-site-only listing captures may lag until background synchronization. Qualify incomplete or still-synchronizing coverage.",
+                "description": "Indexed source-language videos / known videos in the requested scope. For channel scope, one stored counter row supplies the totals without a full-channel sweep during search. Free-site-only listing captures may lag until a coverage check or a channel search takes them in. Qualify incomplete or still-synchronizing coverage.",
                 "schema": {
                   "type": "string",
                   "pattern": "^[0-9]+/[0-9]+$"
